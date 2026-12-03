@@ -1,0 +1,99 @@
+\begin{abstract}
+Se revisó y corrigió un código de aprendizaje automático aplicado a 12 vigas con cinco casos de carga cada una. Se comprobó la separación de las vigas y se propuso una referencia analítica para la flecha en voladizo.
+\end{abstract}
+
+\section{Introducción}
+
+Los datos entregados corresponden a 12 vigas con distintas propiedades geométricas y mecánicas, obteniendo un total de 60 casos de carga. Estos datos son sintéticos y no provienen de simulaciones realizadas en ANSYS.
+
+El objetivo de este trabajo es corregir los errores presentes en el código original, de manera que los datos de entrenamiento y prueba correspondan a vigas distintas.
+
+\section{Desarrollo}
+
+\subsection{Identificación de errores}
+
+Al revisar el código original se identificaron tres problemas relacionados con las malas prácticas descritas en la documentación de Scikit-learn \parencite{sklearn2025}, los cuales se presentan en el Cuadro~\ref{tab:riesgos}.
+
+\begin{table}[htbp]
+\centering
+\caption{Errores identificados y sus correcciones.}
+\label{tab:riesgos}
+\small
+\begin{tabular}{p{2.4cm}p{3.2cm}p{3.5cm}p{4cm}}
+\toprule
+Riesgo & Causa & Efecto & Corrección y prueba \\
+\midrule
+Escalamiento &
+Se escalan los datos antes de separarlos. &
+Se utiliza información de test durante el preprocesamiento de train. &
+Ajustar el escalador solo con train y comprobar su media. \\
+\addlinespace
+División por filas &
+No se considera el identificador de cada viga. &
+Una misma viga puede quedar en train y test. &
+Separar mediante GroupShuffleSplit utilizando beam\_id. \\
+\addlinespace
+Falta de control &
+No se verifican los identificadores de cada conjunto. &
+No se detecta la existencia de vigas repetidas. &
+Comprobar con assert que no existan IDs compartidos. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Corrección del código y resultados}
+
+Para corregir la división de los datos se utilizó GroupShuffleSplit \parencite{groups2025}, manteniendo el porcentaje de prueba del 20\% y la semilla 7 del código original. Como la separación se realiza por vigas completas, se obtuvieron los resultados del Cuadro~\ref{tab:resultados}.
+\begin{table}[htbp]
+\centering
+\caption{Distribución de los datos.}
+\label{tab:resultados}
+\begin{tabular}{lcc}
+\toprule
+ & Train & Test \\
+\midrule
+Cantidad de vigas & 9 & 3 \\
+Cantidad de registros & 45 & 15 \\
+Porcentaje efectivo & 75\% & 25\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las vigas V002, V007 y V010 quedaron en el conjunto de prueba. Al ejecutar el código se obtuvo una intersección de cero vigas entre ambos conjuntos. También se comprobó que la media del escalador corresponde a los datos de entrenamiento.
+
+Esta separación es importante porque los cinco casos de carga de una misma viga comparten su geometría y propiedades mecánicas. Si se separan por filas, se podría evaluar el modelo con una estructura que ya conoce, obteniendo resultados demasiado optimistas.
+
+Si se agrega un conjunto de validación, este también debe separarse por beam\_id. Así se podrían ajustar los hiperparámetros sin utilizar el conjunto de prueba hasta la evaluación final.
+
+\subsection{Referencia física}
+
+Para una viga en voladizo de sección rectangular, sometida a una carga puntual en su extremo libre, la flecha máxima según Euler--Bernoulli se obtiene mediante \parencite{mit}:
+
+\begin{equation}
+\delta = \frac{PL^3}{3EI},
+\qquad I = \frac{bh^3}{12}.
+\end{equation}
+
+Donde $P$ es la carga (N), $L$ la longitud (m), $E$ el módulo de elasticidad (Pa), $I$ el momento de inercia (m$^4$), $b$ el ancho (m) y $h$ la altura de la sección (m).
+
+Como los datos del CSV están expresados en milímetros, se debe realizar la conversión:
+
+\begin{equation}
+\delta_{\mathrm{mm}} = \frac{PL^3}{3EI}\cdot 1000.
+\end{equation}
+
+Para utilizar esta expresión se considera un material elástico lineal, pequeñas deformaciones, sección constante, empotramiento perfecto y una viga esbelta, despreciando la deformación por cortante.
+
+Esta ecuación permite obtener una referencia de la flecha sin utilizar los valores de desplazamiento del CSV. Sin embargo, pueden existir diferencias debido a que los datos sintéticos consideran el efecto del cortante.
+
+\section{Conclusiones}
+
+La separación por viga y el escalamiento ajustado solo con train evitan las fugas de información identificadas. Las pruebas realizadas confirman la independencia de los grupos, pero no la precisión de un modelo predictivo.
+
+\section*{Reproducibilidad}
+
+El código se ejecutó en Google Colab utilizando Python 3.13.18, Pandas 2.2.3, NumPy 2.4.6 y Scikit-learn 1.6.1. Se adjuntan los datos, el código corregido y la salida obtenida.
+
+\section*{Declaración de uso de IA}
+
+Se utilizó ChatGPT como apoyo en la revisión y corrección del código. Los resultados fueron comprobados mediante Google Colab.

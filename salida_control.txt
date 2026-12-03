@@ -1,0 +1,6 @@
+Train: (45, 5)
+Test: (15, 5)
+Vigas train: ['V000', 'V001', 'V003', 'V004', 'V005', 'V006', 'V008', 'V009', 'V011']
+Vigas test: ['V002', 'V007', 'V010']
+Vigas compartidas: 0
+Pruebas superadas correctamente
